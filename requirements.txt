@@ -1,6 +1,4 @@
-fastapi
-uvicorn[standard]
 ultralytics
+opencv-python
+gradio
 numpy
-opencv-python-headless
-python-multipart
