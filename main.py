@@ -1,6 +1,5 @@
-from fastapi import FastAPI, UploadFile,File
+from fastapi import FastAPI, UploadFile, File
 from fastapi.responses import StreamingResponse
-from ultralytics import YOLO
 import cv2
 import numpy as np
 import io
@@ -8,13 +7,25 @@ import os
 import uuid
 from database import init_db, insert_data
 
-# إنشاء فولدر للصور
+# إنشاء فولدرات
 os.makedirs("images/input", exist_ok=True)
 os.makedirs("images/output", exist_ok=True)
 
 # إنشاء الداتابيز
 init_db()
 
+app = FastAPI()
+
+# ================= YOLO Lazy Loading =================
+model = None
+
+def get_model():
+    global model
+    if model is None:
+        from ultralytics import YOLO
+        model = YOLO("yolov8n.pt")
+    return model
+# ====================================================
 
 classNames = [
     "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
@@ -31,30 +42,31 @@ classNames = [
     "hair drier", "toothbrush"
 ]
 
+# ================= Health Check =================
+@app.get("/")
+def home():
+    return {"status": "YOLO API running 🚀"}
+# ===============================================
 
-
-app = FastAPI()
-
-# تحميل الموديل مرة واحدة (مهم للأداء)
-model = YOLO("yolov8n.pt")
-
-
+# ================= Detection ====================
 @app.post("/detect-image")
 async def detect_image(file: UploadFile = File(...)):
 
     contents = await file.read()
+
     filename = str(uuid.uuid4()) + ".jpg"
     input_path = f"images/input/{filename}"
     output_path = f"images/output/{filename}"
 
-    # حفظ الصورة الأصلية
+    # حفظ الصورة
     with open(input_path, "wb") as f:
         f.write(contents)
 
     nparr = np.frombuffer(contents, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-    results = model(img)
+    # 🧠 استخدم lazy model
+    results = get_model()(img)
 
     detected_objects = []
     confidences = []
@@ -64,8 +76,8 @@ async def detect_image(file: UploadFile = File(...)):
             x1, y1, x2, y2 = map(int, box.xyxy[0])
             cls = int(box.cls[0])
             conf = float(box.conf[0])
-            label = f"{classNames[cls]} {conf:.2f}"
 
+            label = f"{classNames[cls]} {conf:.2f}"
             detected_objects.append(label)
             confidences.append(conf)
 
@@ -73,16 +85,17 @@ async def detect_image(file: UploadFile = File(...)):
             cv2.putText(img, label, (x1, y1 - 10),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
 
-    # حفظ الصورة الناتجة
+    # حفظ الناتج
     cv2.imwrite(output_path, img)
+
     insert_data(input_path, output_path, ",".join(detected_objects))
-
-
 
     # رجّع الصورة
     _, buffer = cv2.imencode(".jpg", img)
     return StreamingResponse(io.BytesIO(buffer), media_type="image/jpeg")
+# ===============================================
 
+# ================= Get Detections ===============
 @app.get("/detections")
 def get_detections():
     import sqlite3
@@ -95,3 +108,4 @@ def get_detections():
 
     conn.close()
     return data
+# ===============================================
