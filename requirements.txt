@@ -1,4 +1,10 @@
-ultralytics
-opencv-python
-gradio
+fastapi
+uvicorn[standard]
 numpy
+opencv-python
+ultralytics
+mlflow
+python-multipart
+torch==2.2.2+cpu
+torchvision==0.17.2+cpu
+--extra-index-url https://download.pytorch.org/whl/cpu

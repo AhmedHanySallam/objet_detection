@@ -1,11 +1,9 @@
-
 from fastapi import FastAPI, UploadFile,File
 from fastapi.responses import StreamingResponse
 from ultralytics import YOLO
 import cv2
 import numpy as np
 import io
-import mlflow
 import os
 import uuid
 from database import init_db, insert_data
@@ -17,7 +15,7 @@ os.makedirs("images/output", exist_ok=True)
 # إنشاء الداتابيز
 init_db()
 
-mlflow.set_tracking_uri("http://localhost:5000")
+
 classNames = [
     "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
     "boat", "traffic light", "fire hydrant", "stop sign", "parking meter", "bench",
@@ -79,16 +77,7 @@ async def detect_image(file: UploadFile = File(...)):
     cv2.imwrite(output_path, img)
     insert_data(input_path, output_path, ",".join(detected_objects))
 
-    # ================= MLflow Logging =================
-    mlflow.set_experiment("yolo_detection_experiment")
-    with mlflow.start_run():
-        mlflow.log_param("input_image", input_path)
-        mlflow.log_param("num_objects", len(detected_objects))
-        mlflow.log_param("objects_detected", ",".join(detected_objects))
-        mlflow.log_metric("avg_confidence", 
-                          float(np.mean(confidences)) if confidences else 0)
-        mlflow.log_artifact(output_path, artifact_path="output_images")
-    # ==================================================
+
 
     # رجّع الصورة
     _, buffer = cv2.imencode(".jpg", img)
