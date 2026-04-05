@@ -1,11 +1,16 @@
+
+import numpy as np
+
 from fastapi import FastAPI, UploadFile, File
 from fastapi.responses import StreamingResponse
 import cv2
-import numpy as np
 import io
 import os
 import uuid
 from database import init_db, insert_data
+from ultralytics import YOLO
+from fastapi.staticfiles import StaticFiles
+
 
 # إنشاء فولدرات
 os.makedirs("images/input", exist_ok=True)
@@ -15,16 +20,12 @@ os.makedirs("images/output", exist_ok=True)
 init_db()
 
 app = FastAPI()
-
+app.mount("/", StaticFiles(directory="static", html=True), name="static")
 # ================= YOLO Lazy Loading =================
 model = None
 
-def get_model():
-    global model
-    if model is None:
-        from ultralytics import YOLO
-        model = YOLO("yolov8n.pt")
-    return model
+# تحميل الموديل مرة واحدة
+model = YOLO("yolov8n.pt")
 # ====================================================
 
 classNames = [
@@ -43,7 +44,7 @@ classNames = [
 ]
 
 # ================= Health Check =================
-@app.get("/")
+@app.get("/api")
 def home():
     return {"status": "YOLO API running 🚀"}
 # ===============================================
@@ -66,7 +67,7 @@ async def detect_image(file: UploadFile = File(...)):
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
     # 🧠 استخدم lazy model
-    results = get_model()(img)
+    results =model(img)
 
     detected_objects = []
     confidences = []
@@ -108,4 +109,4 @@ def get_detections():
 
     conn.close()
     return data
-# ===============================================
+# ==============================================="""

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>YOLO Detection</title>
+</head>
+<body style="text-align:center; font-family:Arial">
+
+    <h2>🚀 YOLO Object Detection</h2>
+
+    <input type="file" id="imageInput" />
+    <br><br>
+    <button onclick="uploadImage()">Detect</button>
+
+    <h3>Result:</h3>
+    <img id="resultImage" width="500"/>
+
+    <script>
+        async function uploadImage() {
+            const fileInput = document.getElementById("imageInput");
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert("Please select an image");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await fetch("http://127.0.0.1:8000/detect-image", {
+                method: "POST",
+                body: formData
+            });
+
+            const blob = await response.blob();
+            const imageUrl = URL.createObjectURL(blob);
+
+            document.getElementById("resultImage").src = imageUrl;
+        }
+    </script>
+
+</body>
+</html>
